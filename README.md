@@ -26,7 +26,6 @@ By the end of this material you will be able to:
 | `Ludwig_Regression_and_Classification.ipynb` | Main notebook - walks through regression (Part 1) and image classification (Part 2) end to end |
 | `homeworks/m420_homework_reg_clas_tf_ludwig.ipynb` | Practice exercises on tensors, gradients, and model building |
 | `assets/content/images/` | Supporting images used in the notebooks |
-| `assets/content/datax_logos/` | Logo assets referenced in the notebooks |
 | `requirements.txt` | Python dependencies for reproducing the environment |
 
 ---
