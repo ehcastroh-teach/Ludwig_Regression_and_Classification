@@ -23,8 +23,9 @@ By the end of this material you will be able to:
 
 | File / Directory | Description |
 |---|---|
-| `Ludwig_Regression_and_Classification.ipynb` | Main notebook - walks through regression (Part 1) and image classification (Part 2) end to end |
-| `homeworks/m420_homework_reg_clas_tf_ludwig.ipynb` | Practice exercises on tensors, gradients, and model building |
+| `regression_and_classification_tensorflow_ludwig.ipynb` | Main notebook - walks through regression (Part 1), image classification (Part 2), and Ludwig (Part 3) end to end |
+| `homeworks/homework_regression_classification_tensorflow_ludwig.ipynb` | Practice exercises on tensors, gradients, and model building |
+| `assets/homeworks/m410_homework_1_tensorflow.ipynb` | Archived homework on tensors and gradients (reference only) |
 | `assets/content/images/` | Supporting images used in the notebooks |
 | `requirements.txt` | Python dependencies for reproducing the environment |
 
@@ -107,7 +108,7 @@ pip install -r requirements.txt
 # 4. Launch Jupyter
 jupyter notebook
 
-# 5. Open Ludwig_Regression_and_Classification.ipynb and run all cells top to bottom
+# 5. Open regression_and_classification_tensorflow_ludwig.ipynb and run all cells top to bottom
 ```
 
 To view TensorBoard logs after training:

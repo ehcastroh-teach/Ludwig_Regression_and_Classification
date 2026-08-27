@@ -2,9 +2,10 @@ venv/
 assets/venv/
 logs/
 homeworks/logs/
-assets/homeworks/logs/
+assets/homeworks/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
 *.egg-info/
 .DS_Store
+.attribution-pass
