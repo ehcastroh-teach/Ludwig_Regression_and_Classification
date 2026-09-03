@@ -1,6 +1,6 @@
 # Deep Learning Regression and Classification with TensorFlow v2 and Ludwig
 
-This repository teaches you how to build and train deep learning models for two of the most common machine learning tasks - **regression** (predicting a continuous value) and **classification** (assigning an input to a category). You will use TensorFlow v2 and Keras to build models from scratch, and Ludwig to train models without writing model code. Both tools are widely used in industry.
+This repository teaches you how to build and train deep learning models for two of the most fundamental supervised learning tasks - regression (predicting a continuous value) and classification (assigning an input to a discrete category). You will use TensorFlow v2 and Keras to build sequential neural networks from scratch, managing every step of the pipeline by hand: data cleaning, normalization, model definition, training, and evaluation. Then, in Part 3, you will solve the same tasks using Ludwig, a declarative deep learning framework that replaces hand-written model code with a YAML-style Python config. Comparing the two approaches side by side is the central lesson of the material: understanding what work the framework is doing for you and why that matters.
 
 ---
 
@@ -8,85 +8,117 @@ This repository teaches you how to build and train deep learning models for two 
 
 By the end of this material you will be able to:
 
+- Load, clean, and one-hot encode a tabular dataset using pandas
+- Normalize features using training-set statistics only, avoiding data leakage
 - Build and compile a sequential neural network using the Keras API
-- Normalize tabular data and split it into training and test sets
-- Train a regression model to predict a continuous target variable (fuel efficiency)
+- Train a regression model to predict a continuous target variable (fuel efficiency in MPG)
 - Use `EarlyStopping` and `TensorBoard` callbacks to monitor and control training
 - Evaluate model performance using MAE and MSE on held-out data
-- Build and train an image classification model on the Fashion-MNIST dataset
-- Understand how overfitting shows up in training vs. test accuracy
-- Use Ludwig to configure and run a deep learning experiment with a YAML config file instead of model code
+- Build and train a multi-layer image classification model on the Fashion-MNIST dataset
+- Recognize the signature of overfitting in training vs. test accuracy curves
+- Define a Ludwig config dictionary to run regression and binary classification without writing model code
+- Compare and contrast hand-coded Keras models with declarative Ludwig experiments
 
 ---
 
-## File Dictionary
+## Data / File Dictionary
 
 | File / Directory | Description |
 |---|---|
-| `regression_and_classification_tensorflow_ludwig.ipynb` | Main notebook - walks through regression (Part 1), image classification (Part 2), and Ludwig (Part 3) end to end |
-| `homeworks/homework_regression_classification_tensorflow_ludwig.ipynb` | Practice exercises on tensors, gradients, and model building |
-| `assets/homeworks/m410_homework_1_tensorflow.ipynb` | Archived homework on tensors and gradients (reference only) |
-| `assets/content/images/` | Supporting images used in the notebooks |
+| `regression_and_classification_tensorflow_ludwig.ipynb` | Main notebook - Part 1: Keras regression on Auto MPG, Part 2: Keras image classification on Fashion-MNIST, Part 3: Ludwig regression and binary classification, Part 4: wrap-up |
+| `homeworks/homework_regression_classification_tensorflow_ludwig.ipynb` | Practice exercises on tensors, gradient computation with `tf.GradientTape`, and model building |
+| `assets/homeworks/m410_homework_1_tensorflow.ipynb` | Archived homework on tensors and gradients (reference only, not executed in the main flow) |
+| `assets/content/images/` | Supporting images referenced in notebook markdown cells |
 | `requirements.txt` | Python dependencies for reproducing the environment |
 
 ---
 
-## Workflow
+## Workflow Diagram
 
 ```
-Raw Data (Auto MPG / Fashion-MNIST)
-        |
-        v
-  Load and Inspect
-        |
-        v
-  Clean and Normalize
-        |
-        v
-  Train / Test Split
-        |
-        v
-  Build Sequential Model (Keras)
-        |
-        +--> Regression  (predict MPG, continuous output)
-        |
-        +--> Classification  (predict garment label, 10-class output)
-        |
-        v
-  Train with EarlyStopping + TensorBoard
-        |
-        v
-  Evaluate on Test Set
-        |
-        v
-  Visualize Predictions and Error Distribution
+Raw Data
+    |
+    +-- Auto MPG (tabular, UCI)         Fashion-MNIST (image, Keras built-in)
+    |
+    v
+Load and Inspect
+    |
+    v
+Clean: drop NaN rows, map Origin strings
+    |
+    v
+Normalize: subtract training mean, divide by training std
+    |
+    v
+Train / Test Split (80/20, random_state=0)
+    |
+    v
+Build Sequential Model (Keras)
+    |
+    +-- Part 1: Regression              +-- Part 2: Classification
+    |   Dense(64, relu)                 |   Flatten(28x28 -> 784)
+    |   Dense(1)                        |   Dense(128, relu)
+    |   Loss: MSE  Metrics: MAE, MSE    |   Dense(10)
+    |                                   |   Loss: SparseCategoricalCrossentropy
+    |                                   |   Metrics: accuracy
+    v                                   v
+Train with EarlyStopping + TensorBoard callbacks
+    |
+    v
+Evaluate on Test Set, Visualize Predictions / Error Distribution
+    |
+    v
+Part 3: Repeat regression and classification using Ludwig config dict
+    (no manual normalization or OHE - Ludwig handles both automatically)
+    |
+    +-- 3.1 Ludwig regression (output: type=number, loss=MSE)
+    +-- 3.2 Ludwig binary classification (output: type=binary, loss=BCE)
+    +-- Concept check: multi-class (output: type=category, loss=softmax CE)
 ```
 
 ---
 
 ## Step-by-Step Walkthrough
 
-### Part 1: Linear Regression
+### Part 1: Keras Regression on Auto MPG
 
-**Why this dataset?** The Auto MPG dataset is a classic benchmark for regression. It has a mix of numeric and categorical features, a clear continuous target (fuel efficiency in miles per gallon), and is small enough to train quickly on a CPU.
+**Why this dataset?** The Auto MPG dataset is a classic regression benchmark from the UCI repository. It has a mix of numeric and categorical features, a clear continuous target (miles per gallon), and is small enough to train quickly on a CPU - ideal for focusing on the pipeline rather than compute.
 
-**Why normalize?** The features span wildly different scales - `Weight` is in the thousands while `Europe` is 0 or 1. Gradient descent converges much faster when all inputs are on the same scale. We normalize by subtracting the mean and dividing by the standard deviation of the training set (using training statistics only - never the test set, to avoid data leakage).
+**Why drop rows with missing values rather than impute?** The dataset has only a handful of missing `Horsepower` entries. Dropping them keeps the pipeline simple and avoids introducing imputation assumptions that would complicate the story. The main notebook calls `dataset.dropna()` immediately after loading.
 
-**Why one-hot encode `Origin`?** Neural networks expect numeric input. The `Origin` column encodes country as an integer (1, 2, 3) which would falsely imply an ordering. Converting it to three binary columns removes that false assumption.
+**Why one-hot encode `Origin`?** The `Origin` column stores country of manufacture as an integer (1=USA, 2=Europe, 3=Japan). Feeding raw integers to a `Dense` layer implies a false ordinal relationship - "Japan" (3) would appear three times "larger" than "USA" (1). Converting to three binary columns (USA, Europe, Japan) removes that assumption. Ludwig handles this automatically when you declare `"type": "category"` in the config.
 
-**Why EarlyStopping?** Training for a fixed 1000 epochs wastes time and risks overfitting. The `EarlyStopping` callback monitors validation loss and stops training once it stops improving, saving only the best weights.
+**Why normalize features using training-set statistics only?** The features span wildly different scales - `Weight` is in the thousands while the one-hot columns are 0 or 1. Gradient descent converges much faster when all inputs share the same scale. Using training-set mean and standard deviation to normalize both train and test sets is critical: if you computed statistics on the full dataset first, you would leak information about the test distribution into training, producing an optimistic bias.
 
-**Why TensorBoard?** It gives you a live visual of training and validation loss curves, which makes it easy to spot overfitting (validation loss rising while training loss falls) without reading numbers from a log.
+**Why a shallow network (one hidden layer)?** For a dataset with fewer than 400 rows and 9 features, a single `Dense(64, relu)` hidden layer is usually sufficient. Adding more layers increases the risk of overfitting faster than it increases model capacity on data this small.
 
-### Part 2: Image Classification
+**Why MSE as the loss and MAE as a reported metric?** MSE penalizes large errors more heavily than small ones because it squares the residual, which makes it a good optimization target - the model is strongly discouraged from making catastrophically wrong predictions. MAE is reported alongside because it is in the same units as the target (MPG), making it directly interpretable to a human reader.
 
-The Fashion-MNIST dataset contains 70,000 grayscale images of clothing items across 10 categories. Each image is 28x28 pixels. Unlike the regression task, the output here is a probability distribution over 10 classes.
+**Why `EarlyStopping` with `patience=10`?** Training for a fixed 1000 epochs wastes compute and risks overfitting. The `EarlyStopping` callback stops training once validation loss has not improved for 10 consecutive epochs and restores the weights from the best checkpoint automatically. TensorBoard is wired in via a callback so you can watch the loss curves live rather than reading numbers from a log.
 
-**Why `Flatten` as the first layer?** The input is a 2D image (28x28). A `Dense` layer expects a 1D input. `Flatten` reshapes `(28, 28)` to `(784,)` without changing the values.
+**Why RMSprop as the optimizer?** The main notebook uses `RMSprop(0.001)` for the regression task. RMSprop adapts the learning rate per parameter, which often outperforms plain SGD on small regression problems. Adam is used in Part 2 for classification - a deliberate contrast showing that optimizer choice is task-dependent.
 
-**Why `SparseCategoricalCrossentropy`?** Our labels are integers (0-9), not one-hot vectors. `SparseCategoricalCrossentropy` handles integer labels directly, which keeps the code clean.
+### Part 2: Keras Image Classification on Fashion-MNIST
 
-**Why does test accuracy lag training accuracy?** This is textbook overfitting - the model has memorized patterns specific to the training examples and does not generalize perfectly to new ones. Dropout, data augmentation, and weight regularization are the standard remedies.
+Fashion-MNIST contains 70,000 grayscale clothing images across 10 categories (T-shirt, Trouser, Pullover, etc.). Each image is 28x28 pixels with pixel values in [0, 255]. The task is to assign each image to one of the 10 classes.
+
+**Why normalize pixel values to [0, 1]?** Dividing by 255 brings every pixel into the same unit range. This is the image equivalent of the tabular normalization in Part 1: it stabilizes training and makes the gradient magnitudes comparable across the input dimensions.
+
+**Why `Flatten` as the first layer?** A `Dense` layer expects a 1D input vector. The raw image is a 2D array of shape `(28, 28)`. `Flatten` reshapes it to `(784,)` without modifying any values and without adding any trainable parameters. It is purely a shape adapter.
+
+**Why `SparseCategoricalCrossentropy(from_logits=True)`?** Fashion-MNIST labels are integers (0-9), not one-hot vectors. `SparseCategoricalCrossentropy` accepts integer labels directly, which keeps the pipeline cleaner. The `from_logits=True` flag tells Keras that the final `Dense(10)` layer outputs raw scores (logits) rather than probabilities, so Keras applies the softmax internally during loss computation. This is numerically more stable than attaching a `softmax` activation to the output layer and then using `from_logits=False`.
+
+**Why does test accuracy lag training accuracy?** This is textbook overfitting. The model has memorized patterns specific to the 60,000 training examples and does not generalize perfectly to the 10,000 held-out test images. The notebook points to TensorFlow's documentation on dropout, data augmentation, and weight regularization as standard remedies, but does not apply them - the gap itself is the lesson.
+
+### Part 3: Ludwig Regression and Classification
+
+Parts 1 and 2 required writing every component by hand: layer definitions, optimizer selection, loss function, normalization, and callback wiring. Part 3 reproduces the same two tasks - regression on Auto MPG and binary classification on a derived `high_mpg` target - using Ludwig.
+
+**Why Ludwig?** Ludwig makes the cost of switching between task types nearly zero. The input features stay the same; only the `output_features` entry changes. Switching from `"type": "number"` (regression, MSE loss) to `"type": "binary"` (binary classification, binary cross-entropy loss) to `"type": "category"` (multi-class classification, softmax cross-entropy loss) is one line in the config. Ludwig also handles normalization and one-hot encoding automatically, which eliminates a whole class of data-leakage bugs.
+
+**Why derive a binary `high_mpg` target from the continuous MPG column?** The Auto MPG dataset does not have a natural categorical label. Converting MPG to a binary label (`high_mpg = MPG > training-set median`) demonstrates how to frame a regression dataset as a classification problem. The threshold is computed from the training set only - using the full-dataset median would leak test-set information into the label definition, the same leakage problem illustrated in the Concept Check of Part 3.1.
+
+**Why use the training-set median rather than mean for the threshold?** The median is more robust to the right-skewed distribution of fuel efficiency values. Using the median also guarantees close-to-equal class balance in the training set, which matters for binary classification.
 
 ---
 
@@ -112,9 +144,12 @@ jupyter notebook
 ```
 
 To view TensorBoard logs after training:
+
 ```bash
 tensorboard --logdir logs/fit
 ```
+
+The Auto MPG dataset is downloaded automatically by `tf.keras.utils.get_file` when the relevant cell runs. No manual data download is required.
 
 ---
 
@@ -122,19 +157,21 @@ tensorboard --logdir logs/fit
 
 | Term | Definition |
 |---|---|
-| **Regression** | A supervised learning task where the output is a continuous numeric value |
-| **Classification** | A supervised learning task where the output is one of a fixed set of categories |
-| **Sequential model** | A Keras model where layers are stacked in a straight line, each with one input and one output |
-| **Dense layer** | A fully connected layer where every neuron connects to every neuron in the previous layer |
-| **ReLU** | Rectified Linear Unit - an activation function that outputs 0 for negative inputs and the input value for positive inputs |
-| **Normalization** | Rescaling features so they have zero mean and unit variance, improving training stability |
-| **Overfitting** | When a model performs well on training data but poorly on unseen data, because it has memorized training examples rather than learning general patterns |
-| **EarlyStopping** | A training callback that halts training once a monitored metric stops improving |
-| **TensorBoard** | TensorFlow's visualization toolkit for tracking metrics, model graphs, and histograms during training |
-| **MAE** | Mean Absolute Error - average absolute difference between predictions and true values |
-| **MSE** | Mean Squared Error - average squared difference between predictions and true values; penalizes large errors more heavily |
-| **Ludwig** | A declarative deep learning framework built on TensorFlow that lets you define and run models via a YAML config file without writing model code |
-| **One-hot encoding** | Representing a categorical variable as a binary vector with a single 1 at the index of the category |
+| **Regression** | A supervised learning task where the model predicts a continuous numeric value, such as fuel efficiency in MPG |
+| **Classification** | A supervised learning task where the model assigns an input to one of a fixed set of discrete categories |
+| **Sequential model** | A Keras model where layers are stacked in a linear chain, each receiving the output of the previous layer |
+| **Dense layer** | A fully connected layer where every neuron is connected to every neuron in the preceding layer |
+| **ReLU** | Rectified Linear Unit - an activation function that outputs 0 for negative inputs and passes positive inputs through unchanged; widely used because it is cheap to compute and avoids the vanishing-gradient problem |
+| **Normalization** | Rescaling features to have zero mean and unit variance using training-set statistics, which improves gradient descent convergence and prevents features on large numeric scales from dominating those on small scales |
+| **Data leakage** | The accidental inclusion of information about the test set in the training process, which causes over-optimistic evaluation metrics that do not generalize to new data |
+| **Overfitting** | When a model performs well on training data but poorly on held-out data because it has memorized training examples rather than learned general patterns |
+| **EarlyStopping** | A Keras callback that halts training once a monitored metric stops improving for a specified number of epochs, then restores the best weights seen during training |
+| **TensorBoard** | TensorFlow's visualization toolkit for tracking loss curves, accuracy, weight histograms, and model graphs during and after training |
+| **MAE** | Mean Absolute Error - the average absolute difference between predictions and true values; expressed in the same units as the target and easy to interpret |
+| **MSE** | Mean Squared Error - the average squared difference between predictions and true values; penalizes large errors more heavily than MAE and is the standard regression loss |
+| **Ludwig** | A declarative deep learning framework built on TensorFlow that lets you configure and train models via a Python dictionary or YAML file without writing layer-level code |
+| **One-hot encoding** | Representing a categorical variable as a binary vector with exactly one 1 at the position corresponding to the category and 0 everywhere else |
+| **Logits** | The raw, unnormalized scores output by the final layer of a classifier before any softmax or sigmoid activation is applied |
 
 ---
 
@@ -143,8 +180,9 @@ tensorboard --logdir logs/fit
 - TensorFlow Core Tutorials
 - Keras Developer Guides
 - Ludwig Documentation and Examples
-- "Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow" (Geron)
-- "Deep Learning with Python" (Chollet)
+- Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow
+- Deep Learning with Python
+- Deep Learning Illustrated
 
 ---
 
