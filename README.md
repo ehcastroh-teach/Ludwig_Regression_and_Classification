@@ -124,24 +124,26 @@ Parts 1 and 2 required writing every component by hand: layer definitions, optim
 
 ## How to Run
 
+Prerequisites: [Nix](https://nixos.org/download) with flakes enabled.
+
+This repo's Python environment is fully project-local - a `flake.nix` devShell provides Python and `uv`, and `uv` installs every dependency pinned in `pyproject.toml`/`uv.lock` into a `.venv` inside this directory. Nothing is installed system-wide, and nothing here needs to be added to `home.nix` or `configuration.nix`.
+
 ```bash
 # 1. Clone the repo
 git clone https://github.com/ehcastroh-teach/Ludwig_Regression_and_Classification.git
 cd Ludwig_Regression_and_Classification
 
-# 2. Create and activate a virtual environment
-python3 -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
+# 2. Enter the project's dev shell - this also runs `uv sync` automatically
+# the first time, creating .venv with every pinned dependency installed
+nix develop
 
-# 3. Install dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
+# 3. Launch Jupyter
+uv run jupyter notebook
 
-# 4. Launch Jupyter
-jupyter notebook
-
-# 5. Open regression_and_classification_tensorflow_ludwig.ipynb and run all cells top to bottom
+# 4. Open regression_and_classification_tensorflow_ludwig.ipynb and run all cells top to bottom
 ```
+
+If you don't use Nix, any Python 3.12+ environment with `uv` installed works the same way: run `uv sync` in place of `nix develop` and use the `uv run ...` commands above unchanged.
 
 To view TensorBoard logs after training:
 
